@@ -84,10 +84,18 @@ module.exports = defineConfig({
 			timeout: 60_000,
 		},
 		{
-			command:
-				'go run ./cmd start -logger=pretty -level=debug -corsorigins=http://localhost:8080,http://localhost:5173',
+			// Seed localhost without reading or modifying the developer's databases.
+			command: `
+				set -e
+				dir=$(mktemp -d)
+				trap 'rm -rf "$dir"' EXIT
+				trap 'exit 0' TERM INT
+				set -- -appdb="$dir/app.db" -analyticsdb="$dir/analytics.db"
+				go run ./tools/seed "$@"
+				go run ./cmd start "$@" -logger=pretty -level=debug -corsorigins=http://localhost:8080,http://localhost:5173
+			`,
 			port: 8080,
-			reuseExistingServer: !process.env.CI,
+			gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
 			cwd: '../core',
 		},
 	],

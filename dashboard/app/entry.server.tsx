@@ -3,11 +3,7 @@ import { PassThrough } from 'node:stream';
 import { createReadableStreamFromReadable } from '@react-router/node';
 import { isbot } from 'isbot';
 import { renderToPipeableStream } from 'react-dom/server';
-import {
-	type AppLoadContext,
-	type EntryContext,
-	ServerRouter,
-} from 'react-router';
+import { type EntryContext, ServerRouter } from 'react-router';
 
 // Reject/cancel all pending promises after 5 seconds
 export const streamTimeout = 5000;
@@ -17,7 +13,6 @@ export default function handleRequest(
 	responseStatusCode: number,
 	responseHeaders: Headers,
 	routerContext: EntryContext,
-	_loadContext: AppLoadContext,
 ) {
 	const prohibitOutOfOrderStreaming =
 		isBotRequest(request.headers.get('user-agent')) || routerContext.isSpaMode;

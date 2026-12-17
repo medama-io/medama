@@ -1,0 +1,16 @@
+diff --git a/dist/index.js b/dist/index.js
+index 9f096a66dbf7a5cae4a7f0a0a0cffa2741ee7097..1be96b5414c4fc50a16432f2d7fd790a9b507a98 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -14 +14 @@ import { getAppDirectory } from "@react-router/dev/routes";
+-import { makeRe } from "minimatch";
++import { Minimatch } from "minimatch";
+@@ -88 +88 @@ function flatRoutes$1(appDirectory, ignoredFilePatterns = [], prefix = "routes")
+-	let ignoredFileRegex = Array.from(new Set(["**/.*", ...ignoredFilePatterns])).map((re) => makeRe(re)).filter((re) => !!re);
++	let ignoredFileRegex = Array.from(new Set(["**/.*", ...ignoredFilePatterns])).map((pattern) => new Minimatch(pattern));
+@@ -220 +220 @@ function findRouteModuleForFile(appDirectory, filepath, ignoredFileRegex) {
+-	if (ignoredFileRegex.some((regex) => regex.test(relativePath))) return null;
++	if (ignoredFileRegex.some((matcher) => matcher.match(relativePath))) return null;
+@@ -225 +225 @@ function findRouteModuleForFolder(appDirectory, filepath, ignoredFileRegex) {
+-	if (ignoredFileRegex.some((regex) => regex.test(relativePath))) return null;
++	if (ignoredFileRegex.some((matcher) => matcher.match(relativePath))) return null;

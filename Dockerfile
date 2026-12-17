@@ -1,6 +1,6 @@
-# syntax = docker/dockerfile:1@sha256:87999aa3d42bdc6bea60565083ee17e86d1f3339802f543c0d03998580f9cb89
+# syntax = docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
-ARG MANYLINUX_IMAGE=quay.io/pypa/manylinux_2_34_x86_64@sha256:fab7c428345081656cfe4bd5dfa5228b8ce276f0da2c22b470a29134056398c3
+ARG MANYLINUX_IMAGE=quay.io/pypa/manylinux_2_34_x86_64@sha256:022042a7dbcc4050204697f37ca473b7196606c57946e32d88b04011afec4e8d
 FROM ${MANYLINUX_IMAGE} AS build
 
 ARG VERSION=development
@@ -36,6 +36,7 @@ ENV GOCACHE=/root/.cache/go-build
 # Cache Go modules
 COPY core/go.mod core/go.sum ./core/
 COPY package.json bun.lock ./
+COPY patches ./patches
 COPY dashboard/package.json ./dashboard/
 COPY tracker/package.json ./tracker/
 
@@ -53,7 +54,7 @@ COPY . .
 RUN --mount=type=cache,target=${GOCACHE} mise run //core:release:docker
 
 # Build the final image
-FROM gcr.io/distroless/cc-debian12@sha256:d703b626ba455c4e6c6fbe5f36e6f427c85d51445598d564652a2f334179f96e
+FROM gcr.io/distroless/cc-debian12@sha256:e5d81ddde149641e2a9ba55be4545bc125c67de07508b03ba4c22e6eb0ded5aa
 
 LABEL org.opencontainers.image.source=https://github.com/medama-io/medama \
 	org.opencontainers.image.description="Cookie-free, privacy-focused website analytics." \

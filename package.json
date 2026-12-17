@@ -2,7 +2,7 @@
 	"name": "medama-analytics",
 	"private": true,
 	"dependencies": {
-		"@biomejs/biome": "2.4.16"
+		"@biomejs/biome": "2.6.11"
 	},
 	"workspaces": [
 		"dashboard",
@@ -11,5 +11,11 @@
 	"trustedDependencies": [
 		"@biomejs/biome",
 		"esbuild"
-	]
+	],
+	"overrides": {
+		"minimatch@^10.2.5": "^11.0.13"
+	},
+	"patchedDependencies": {
+		"@react-router/fs-routes@8.5.5": "patches/@react-router%2Ffs-routes@8.5.5.patch"
+	}
 }
