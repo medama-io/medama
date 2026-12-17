@@ -310,7 +310,8 @@ func (s *EventCustomD) init() EventCustomD {
 
 // EventCustomDItem represents sum type.
 type EventCustomDItem struct {
-	Type   EventCustomDItemType // switch on this field
+	// Type selects the active sum variant, switch on this field.
+	Type   EventCustomDItemType
 	String string
 	Int    int
 	Bool   bool
@@ -402,7 +403,8 @@ func NewBoolEventCustomDItem(v bool) EventCustomDItem {
 // Ref: #/components/schemas/EventHit
 // EventHit represents sum type.
 type EventHit struct {
-	Type        EventHitType // switch on this field
+	// Type selects the active sum variant, switch on this field.
+	Type        EventHitType
 	EventLoad   EventLoad
 	EventUnload EventUnload
 	EventCustom EventCustom
@@ -593,7 +595,8 @@ func (s *EventLoadD) init() EventLoadD {
 
 // EventLoadDItem represents sum type.
 type EventLoadDItem struct {
-	Type   EventLoadDItemType // switch on this field
+	// Type selects the active sum variant, switch on this field.
+	Type   EventLoadDItemType
 	String string
 	Int    int
 	Bool   bool

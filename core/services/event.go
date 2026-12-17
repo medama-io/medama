@@ -390,7 +390,7 @@ func (h *Handler) PostEventHit(
 		log.Debug().Msg("hit: updated page view")
 
 	case api.EventCustomEventHit:
-		if (len(req.EventCustom.D)) == 0 {
+		if len(req.EventCustom.D) == 0 {
 			return ErrBadRequest(model.ErrInvalidProperties), nil
 		}
 

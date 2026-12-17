@@ -1,8 +1,8 @@
 package util_test
 
 import (
-	"context"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/medama-io/medama/util"
@@ -10,77 +10,72 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func SetupCacheTest(t *testing.T) (*assert.Assertions, *require.Assertions, context.Context) {
-	t.Helper()
-	assert := assert.New(t)
-	require := require.New(t)
-	ctx := t.Context()
-
-	return assert, require, ctx
-}
-
 func TestGetSet(t *testing.T) {
-	_, require, ctx := SetupCacheTest(t)
+	synctest.Test(t, func(t *testing.T) {
+		ctx := t.Context()
 
-	cycle := 100 * time.Millisecond
+		c := util.NewCache(ctx, time.Minute)
+		defer c.Close()
 
-	c := util.NewCache(ctx, cycle)
-	defer c.Close()
+		c.Set("sticky", "forever", 2*time.Minute)
+		c.Set("hello", "Hello", 30*time.Second)
+		hello, err := c.Get(ctx, "hello")
+		require.NoError(t, err)
+		require.Equal(t, "Hello", hello)
 
-	c.Set("sticky", "forever", cycle*2)
-	c.Set("hello", "Hello", cycle/2)
-	hello, err := c.Get(ctx, "hello")
-	require.NoError(err, "Cache miss")
+		synctest.Sleep(31 * time.Second)
 
-	if hello.(string) != "Hello" {
-		t.Log("Cache value mismatch")
-		t.FailNow()
-	}
+		_, err = c.Get(ctx, "hello")
+		require.ErrorIs(t, err, util.ErrCacheExpire)
 
-	time.Sleep(cycle / 2)
+		synctest.Sleep(time.Minute)
 
-	_, err = c.Get(ctx, "hello")
-	require.Error(err, "Cache value not expired")
+		_, err = c.Get(ctx, "hello")
+		require.ErrorIs(t, err, util.ErrCacheMiss)
 
-	time.Sleep(cycle)
-
-	_, err = c.Get(ctx, "404")
-	require.Error(err, "Cache value not expired")
-
-	_, err = c.Get(ctx, "sticky")
-	require.NoError(err, "Cache value not found")
+		_, err = c.Get(ctx, "sticky")
+		require.NoError(t, err)
+	})
 }
 
 func TestHas(t *testing.T) {
-	assert, require, ctx := SetupCacheTest(t)
+	ctx := t.Context()
+
 	c := util.NewCache(ctx, time.Minute)
+	defer c.Close()
 
 	c.Set("hello", "Hello", time.Hour)
 	ok, err := c.Has(ctx, "hello")
-	assert.True(ok, "Cache miss")
-	require.NoError(err, "Cache error")
+	assert.True(t, ok, "Cache miss")
+	require.NoError(t, err, "Cache error")
 
 	ok, err = c.Has(ctx, "404")
-	assert.False(ok, "Cache hit")
-	require.NoError(err, "Cache error")
+	assert.False(t, ok, "Cache hit")
+	require.NoError(t, err, "Cache error")
 }
 
 func TestDelete(t *testing.T) {
-	_, require, ctx := SetupCacheTest(t)
+	ctx := t.Context()
+
 	c := util.NewCache(ctx, time.Minute)
+	defer c.Close()
+
 	c.Set("hello", "Hello", time.Hour)
 	_, err := c.Get(ctx, "hello")
-	require.NoError(err, "Cache miss")
+	require.NoError(t, err, "Cache miss")
 
 	c.Delete("hello")
 
 	_, err = c.Get(ctx, "hello")
-	require.Error(err, "Cache value not deleted")
+	require.Error(t, err, "Cache value not deleted")
 }
 
 func TestRange(t *testing.T) {
-	assert, _, ctx := SetupCacheTest(t)
+	ctx := t.Context()
+
 	c := util.NewCache(ctx, time.Minute)
+	defer c.Close()
+
 	c.Set("hello", "Hello", time.Hour)
 	c.Set("world", "World", time.Hour)
 
@@ -91,20 +86,24 @@ func TestRange(t *testing.T) {
 		return true
 	})
 
-	assert.Equal(2, count, "Cache range mismatch")
+	assert.Equal(t, 2, count, "Cache range mismatch")
 }
 
 func TestRangeTimer(t *testing.T) {
-	_, _, ctx := SetupCacheTest(t)
-	c := util.NewCache(ctx, time.Minute)
-	c.Set("message", "Hello", time.Nanosecond)
-	c.Set("world", "World", time.Nanosecond)
-	time.Sleep(time.Microsecond)
+	synctest.Test(t, func(t *testing.T) {
+		ctx := t.Context()
 
-	c.Range(ctx, func(_key, _value any) bool {
-		t.Log("Cache range mismatch")
-		t.FailNow()
+		c := util.NewCache(ctx, time.Minute)
+		defer c.Close()
 
-		return true
+		c.Set("message", "Hello", time.Second)
+		c.Set("world", "World", time.Second)
+		synctest.Sleep(2 * time.Second)
+
+		c.Range(ctx, func(key, _ any) bool {
+			t.Errorf("unexpected expired key %v", key)
+
+			return true
+		})
 	})
 }

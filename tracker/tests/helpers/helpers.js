@@ -91,14 +91,9 @@ const matchesExpectedRequest = (request, expectedRequest) => {
 
 /**
  * @param {import('@playwright/test').Request} request
- * @param {ExpectedRequest} expectedRequest
  * @returns {Promise<RequestResponsePair>}
  */
-const collectRequestResponse = async (request, expectedRequest) => {
-	if (expectedRequest.method === 'POST' && expectedRequest.status === 204) {
-		return { request, response: request.existingResponse() };
-	}
-
+const collectRequestResponse = async (request) => {
 	let timeoutID;
 	const timeout = new Promise((resolve) => {
 		timeoutID = setTimeout(() => resolve(null), RESPONSE_TIMEOUT);
@@ -145,7 +140,13 @@ const addRequestListeners = (page, expectedRequests) => {
 		 * @param {import('@playwright/test').Request} request
 		 */
 		const onRequest = (request) => {
-			const matchingExpected = requestsToMatch.find((expectedRequest) =>
+			if (
+				request.method() === 'POST' &&
+				request.postDataJSON()?.e === 'unload'
+			) {
+				return;
+			}
+			const matchingExpected = requestsToMatch.some((expectedRequest) =>
 				matchesExpectedRequest(request, expectedRequest),
 			);
 			if (!matchingExpected) {
@@ -153,7 +154,7 @@ const addRequestListeners = (page, expectedRequests) => {
 			}
 
 			console.log('>>', request.method(), request.url());
-			pairs.push(collectRequestResponse(request, matchingExpected));
+			pairs.push(collectRequestResponse(request));
 			if (pairs.length === requestsToMatch.length) {
 				finish();
 			}
@@ -191,9 +192,6 @@ const matchRequests = async (page, responses, expectedRequests) => {
 						responseBody = null;
 					}
 				}
-			} else if (request.method() === 'POST') {
-				// Chromium sometimes doesn't return a response for sendBeacon but the others do (???)
-				status = 204;
 			} else {
 				console.warn(
 					`No response for request: ${request.method()} ${request.url()}`,

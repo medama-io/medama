@@ -24,7 +24,7 @@ type IPFilter struct {
 	torExitNodes map[netip.Addr]struct{}
 
 	// Use special table to store CIDR ranges instead of individual IPs.
-	abusiveIPs bart.Lite
+	abusiveIPs *bart.LiteFrozen
 
 	blockAbusiveIPs   bool
 	blockTorExitNodes bool
@@ -34,8 +34,6 @@ func NewIPFilter() *IPFilter {
 	f := &IPFilter{
 		manualIPs:    make(map[netip.Addr]struct{}),
 		torExitNodes: make(map[netip.Addr]struct{}),
-
-		abusiveIPs: bart.Lite{},
 	}
 
 	f.loadPresets()
@@ -44,20 +42,18 @@ func NewIPFilter() *IPFilter {
 }
 
 func (f *IPFilter) loadPresets() {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-
 	l := logger.Get()
 	count := 0
 
 	// Load abusive IPs. Firehol only provides CIDR ranges, so we need to parse them differently.
+	var abusiveIPs bart.Lite
+
 	scanner := bufio.NewScanner(strings.NewReader(abusiveIPsData))
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line != "" && !strings.HasPrefix(line, "#") {
 			if prefix, err := netip.ParsePrefix(line); err == nil {
-				// Add the CIDR prefix to the Lite table
-				f.abusiveIPs.Insert(prefix)
+				abusiveIPs.Insert(prefix)
 
 				count++
 			}
@@ -67,6 +63,8 @@ func (f *IPFilter) loadPresets() {
 	if err := scanner.Err(); err != nil {
 		l.Error().Err(err).Msg("error reading abusive IPs data")
 	}
+
+	f.abusiveIPs = abusiveIPs.Freeze()
 
 	l.Debug().Int("count", count).Msg("loaded abusive ip prefixes from presets")
 	count = 0
@@ -131,10 +129,8 @@ func (f *IPFilter) HasIP(ip netip.Addr) bool {
 	}
 
 	// Check abusive IPs if enabled
-	if f.blockAbusiveIPs {
-		if f.abusiveIPs.Contains(ip) {
-			return true
-		}
+	if f.blockAbusiveIPs && f.abusiveIPs != nil && f.abusiveIPs.Contains(ip) {
+		return true
 	}
 
 	// Check Tor exit nodes if enabled

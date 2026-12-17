@@ -60,6 +60,7 @@ import {
 	Flex,
 	Loader,
 	MantineProvider,
+	mantineHtmlProps,
 } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import {
@@ -85,7 +86,7 @@ import theme from '@/styles/theme';
 import { EXPIRE_LOGGED_IN, hasSession } from '@/utils/cookies';
 import type { Route } from './+types/root';
 
-interface DocumentProps {
+interface LayoutProps {
 	children: React.ReactNode;
 }
 
@@ -95,13 +96,13 @@ export const clientLoader = () => {
 
 export type RootLoaderData = Route.ComponentProps['loaderData'];
 
-export const Document = ({ children }: DocumentProps) => {
+export const Layout = ({ children }: LayoutProps) => {
 	// While end users will have their API servers at a fixed domain, development mode will have the API server
 	// running on localhost.
 	const isLocalhost = import.meta.env.DEV;
 
 	return (
-		<html lang="en">
+		<html lang="en" {...mantineHtmlProps}>
 			<head>
 				<meta charSet="utf-8" />
 				<meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -159,102 +160,41 @@ export const Document = ({ children }: DocumentProps) => {
 };
 
 export default function App() {
-	return (
-		<Document>
-			<Outlet />
-		</Document>
-	);
+	return <Outlet />;
 }
 
-export const HydrateFallback = () => {
-	return (
-		<Document>
-			<Flex justify="center" align="center" style={{ height: '90vh' }}>
-				<Loader color="#17cd8c" type="bars" />
-			</Flex>
-		</Document>
-	);
-};
+export const HydrateFallback = () => (
+	<Flex justify="center" align="center" style={{ height: '90vh' }}>
+		<Loader color="#17cd8c" type="bars" />
+	</Flex>
+);
 
 export const ErrorBoundary = () => {
 	const error = useRouteError();
 	console.error(error);
 
-	if (isRouteErrorResponse(error)) {
+	if (isRouteErrorResponse(error) || isStatusError(error)) {
+		const message = isStatusError(error) ? error.message : undefined;
+
 		switch (error.status) {
-			case 400: {
-				return (
-					<Document>
-						<BadRequestError />
-					</Document>
-				);
-			}
-			case 403: {
-				return (
-					<Document>
-						<ForbiddenError />
-					</Document>
-				);
-			}
-			case 404: {
-				return (
-					<Document>
-						<NotFoundError />
-					</Document>
-				);
-			}
-			case 409: {
-				return (
-					<Document>
-						<ConflictError />
-					</Document>
-				);
-			}
+			case 400:
+				return <BadRequestError message={message} />;
+			case 403:
+				return <ForbiddenError />;
+			case 404:
+				return <NotFoundError />;
+			case 409:
+				return <ConflictError message={message} />;
 		}
 
 		return (
-			<Document>
-				<InternalServerError error={error.data ?? error.statusText} />
-			</Document>
-		);
-	}
-
-	if (isStatusError(error)) {
-		switch (error.status) {
-			case 400: {
-				return (
-					<Document>
-						<BadRequestError message={error.message} />
-					</Document>
-				);
-			}
-			case 403: {
-				return (
-					<Document>
-						<ForbiddenError />
-					</Document>
-				);
-			}
-			case 404: {
-				return (
-					<Document>
-						<NotFoundError />
-					</Document>
-				);
-			}
-			case 409: {
-				return (
-					<Document>
-						<ConflictError message={error.message} />
-					</Document>
-				);
-			}
-		}
-
-		return (
-			<Document>
-				<InternalServerError error={error.message} />
-			</Document>
+			<InternalServerError
+				error={
+					isRouteErrorResponse(error)
+						? (error.data ?? error.statusText)
+						: error.message
+				}
+			/>
 		);
 	}
 
@@ -266,19 +206,11 @@ export const ErrorBoundary = () => {
 			// biome-ignore lint/suspicious/noDocumentCookie: CookieStore API is not widely available
 			document.cookie = EXPIRE_LOGGED_IN;
 			window.location.reload();
-			return HydrateFallback();
+			return <HydrateFallback />;
 		}
 
-		return (
-			<Document>
-				<InternalServerError error={error.message} />
-			</Document>
-		);
+		return <InternalServerError error={error.message} />;
 	}
 
-	return (
-		<Document>
-			<InternalServerError />
-		</Document>
-	);
+	return <InternalServerError />;
 };

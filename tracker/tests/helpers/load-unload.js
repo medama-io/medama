@@ -1,11 +1,30 @@
 // @ts-check
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import {
 	addRequestListeners,
 	createURL,
 	matchRequests,
 	TIMEOUT_DELAY,
 } from './helpers';
+
+// Chromium may not expose sendBeacon during navigation. Check what reached
+// the fixture proxy using the beacon ID of the page we just left.
+/** @param {import('@playwright/test').Page} page */
+async function expectPreviousUnload(page) {
+	const loads = (await page.requests()).filter(
+		(req) => req.method() === 'POST' && req.postDataJSON()?.e === 'load',
+	);
+	const beacon = loads.at(-2)?.postDataJSON().b;
+	expect(beacon).toBeTruthy();
+	await expect
+		.poll(async () => {
+			const response = await page.request.get('/unload', {
+				params: { b: beacon },
+			});
+			return response.status();
+		})
+		.toBe(204);
+}
 
 /**
  * Create test block for all page loading related tests. This also includes data-m:load custom properties.
@@ -58,14 +77,6 @@ const loadUnloadTests = (name) => {
 		test('returning visitor second load event', async ({ page }) => {
 			const expectedRequests = [
 				{
-					method: 'POST',
-					url: '/api/event/hit',
-					status: 204,
-					postData: {
-						e: 'unload',
-					},
-				},
-				{
 					method: 'GET',
 					url: '/api/event/ping',
 					status: 200,
@@ -107,18 +118,11 @@ const loadUnloadTests = (name) => {
 			await page.reload({ waitUntil: 'networkidle' });
 
 			await matchRequests(page, listeners, expectedRequests);
+			await expectPreviousUnload(page);
 		});
 
 		test('unique visitor navigates to a new page', async ({ page }) => {
 			const expectedRequests = [
-				{
-					method: 'POST',
-					url: '/api/event/hit',
-					status: 204,
-					postData: {
-						e: 'unload',
-					},
-				},
 				{
 					method: 'GET',
 					url: '/api/event/ping?u',
@@ -156,18 +160,11 @@ const loadUnloadTests = (name) => {
 			await page.waitForLoadState('networkidle');
 
 			await matchRequests(page, listeners, expectedRequests);
+			await expectPreviousUnload(page);
 		});
 
 		test('returning visitor navigates to visited page', async ({ page }) => {
 			const expectedRequests = [
-				{
-					method: 'POST',
-					url: '/api/event/hit',
-					status: 204,
-					postData: {
-						e: 'unload',
-					},
-				},
 				{
 					method: 'GET',
 					url: '/api/event/ping?u',
@@ -232,20 +229,13 @@ const loadUnloadTests = (name) => {
 			await page.waitForLoadState('networkidle');
 
 			await matchRequests(page, listeners, expectedRequests);
+			await expectPreviousUnload(page);
 		});
 
 		test('returning visitors uses back button to visited page', async ({
 			page,
 		}) => {
 			const expectedRequests = [
-				{
-					method: 'POST',
-					url: '/api/event/hit',
-					status: 204,
-					postData: {
-						e: 'unload',
-					},
-				},
 				{
 					method: 'GET',
 					url: '/api/event/ping?u',
@@ -310,6 +300,7 @@ const loadUnloadTests = (name) => {
 			await page.waitForLoadState('networkidle');
 
 			await matchRequests(page, listeners, expectedRequests);
+			await expectPreviousUnload(page);
 		});
 	});
 };
