@@ -91,6 +91,7 @@ module.exports = defineConfig({
 				go run ./tools/seed ${dbArgs} &&
 				go run ./cmd start ${dbArgs} -logger=pretty -level=debug -corsorigins=http://localhost:8080,http://localhost:5173`,
 			port: 8080,
+			timeout: 120_000,
 			gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
 			cwd: '../core',
 		},

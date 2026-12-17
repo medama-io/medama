@@ -1,5 +1,5 @@
-min_version = { hard = "2026.5.15" }
-experimental_monorepo_root = true
+min_version = { hard = "2026.7.10" }
+monorepo_root = true
 
 [settings]
 experimental = true
