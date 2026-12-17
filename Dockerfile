@@ -36,7 +36,6 @@ ENV GOCACHE=/root/.cache/go-build
 # Cache Go modules
 COPY core/go.mod core/go.sum ./core/
 COPY package.json bun.lock ./
-COPY patches ./patches
 COPY dashboard/package.json ./dashboard/
 COPY tracker/package.json ./tracker/
 
