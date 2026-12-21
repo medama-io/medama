@@ -2,6 +2,9 @@
 const { defineConfig, devices } = require('@playwright/test');
 
 const isCI = !!process.env.CI;
+// Playwright clears test-results before starting the servers.
+const dbArgs =
+	'-appdb=../tracker/test-results/app.db -analyticsdb=../tracker/test-results/analytics.db';
 
 /**
  * Read environment variables from file.
@@ -84,10 +87,12 @@ module.exports = defineConfig({
 			timeout: 60_000,
 		},
 		{
-			command:
-				'go run ./cmd start -logger=pretty -level=debug -corsorigins=http://localhost:8080,http://localhost:5173',
+			command: `mkdir -p ../tracker/test-results &&
+				go run ./tools/seed ${dbArgs} &&
+				go run ./cmd start ${dbArgs} -logger=pretty -level=debug -corsorigins=http://localhost:8080,http://localhost:5173`,
 			port: 8080,
-			reuseExistingServer: !process.env.CI,
+			timeout: 120_000,
+			gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
 			cwd: '../core',
 		},
 	],

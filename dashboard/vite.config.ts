@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import { reactRouter } from '@react-router/dev/vite';
-import babel from '@rolldown/plugin-babel';
-import { reactCompilerPreset } from '@vitejs/plugin-react';
+import react from '@vitejs/plugin-react';
 import browserslist from 'browserslist';
 import { browserslistToTargets } from 'lightningcss';
 import { defineConfig } from 'vite';
@@ -51,9 +50,8 @@ export default defineConfig({
 				}
 			},
 		},
-		babel({
-			presets: [reactCompilerPreset()],
-		}),
+		// React Router already handles Fast Refresh.
+		react({ compiler: true, refreshExclude: /./ }),
 		reactRouter(),
 	],
 });
