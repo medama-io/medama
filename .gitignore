@@ -3,6 +3,7 @@
 **/.task
 **/node_modules
 **/*.log
+**/.DS_Store
 
 **/.cache
 **/.react-router
