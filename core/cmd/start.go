@@ -6,7 +6,6 @@ import (
 	"flag"
 	"net"
 	"net/http"
-	"net/http/pprof"
 	"os"
 	"os/signal"
 	"strconv"
@@ -17,16 +16,14 @@ import (
 
 	"github.com/caddyserver/certmagic"
 	"github.com/go-faster/errors"
-	generate "github.com/medama-io/medama"
-	"github.com/medama-io/medama/api"
 	"github.com/medama-io/medama/db/duckdb"
 	"github.com/medama-io/medama/db/sqlite"
+	"github.com/medama-io/medama/httpserver"
 	"github.com/medama-io/medama/middlewares"
 	"github.com/medama-io/medama/migrations"
 	"github.com/medama-io/medama/services"
 	"github.com/medama-io/medama/util"
 	"github.com/medama-io/medama/util/logger"
-	"github.com/ogen-go/ogen/middleware"
 	"github.com/rs/zerolog"
 )
 
@@ -184,54 +181,20 @@ func (s *StartCommand) Run(ctx context.Context) error {
 		return errors.Wrap(err, "failed to create handlers")
 	}
 
-	mw := []middleware.Middleware{
-		middlewares.RequestLogger(),
-		middlewares.RequestContext(),
-		middlewares.Recovery(),
-	}
-
-	apiHandler, err := api.NewServer(service,
-		middlewares.NewAuthHandler(auth),
-		api.WithMiddleware(mw...),
-		api.WithErrorHandler(middlewares.ErrorHandler),
-		api.WithNotFound(middlewares.NotFound()),
-	)
-	if err != nil {
-		return errors.Wrap(err, "failed to create server")
-	}
-
-	// We need to add additional static routes for the web app.
-	mux := http.NewServeMux()
-	mux.Handle("/openapi.yaml", http.FileServer(http.FS(generate.OpenAPIDocument)))
-	mux.Handle("/api/", http.StripPrefix("/api", apiHandler))
-
-	// Start CPU profiling if enabled.
 	if s.Server.Profiler {
 		log.Warn().Msg("Enabling debug profiler...")
-		mux.HandleFunc("/debug/pprof/", pprof.Index)
-		mux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
-		mux.HandleFunc("/debug/pprof/profile", pprof.Profile)
-		mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
-		mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
 	}
 
-	// SPA client.
-	err = services.SetupAssetHandler(mux, service.RuntimeConfig)
+	handler, err := httpserver.NewHandler(httpserver.Config{
+		Service:            service,
+		Auth:               auth,
+		Commit:             s.Server.Commit,
+		CORSAllowedOrigins: s.Server.CORSAllowedOrigins,
+		Profiler:           s.Server.Profiler,
+	})
 	if err != nil {
-		return errors.Wrap(err, "failed to setup asset handler")
+		return errors.Wrap(err, "failed to create HTTP handler")
 	}
-
-	// Apply custom CORS middleware to the mux handler
-	handler := middlewares.CORSAllowedOriginsMiddleware(s.Server.CORSAllowedOrigins)(mux)
-
-	// Compression middleware.
-	handler = middlewares.Compress()(handler)
-
-	// X-API-Commit header for client-side cache busting.
-	handler = middlewares.XAPICommitMiddleware(s.Server.Commit)(handler)
-
-	// RateLimiter middleware to limit requests with coarse IP prefixes. Ensure this is applied last to the handler chain.
-	handler = middlewares.NewRateLimiter(handler)
 
 	return s.serve(ctx, log, handler)
 }
